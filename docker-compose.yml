@@ -1,0 +1,116 @@
+version: '3.8'
+
+services:
+
+  # ── Infrastructure ────────────────────────────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orchestrator
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  zipkin:
+    image: openzipkin/zipkin:latest
+    ports:
+      - "9411:9411"
+
+  # ── Mock Backend Services ─────────────────────────────────────────────────
+
+  inventory-service:
+    build:
+      context: ./mock-backend-services/inventory-service
+    ports:
+      - "8081:8081"
+    environment:
+      INVENTORY_FAIL_RATE: "0.0"
+
+  payment-service:
+    build:
+      context: ./mock-backend-services/payment-service
+    ports:
+      - "8082:8082"
+    environment:
+      PAYMENT_FAIL_RATE: "0.0"
+
+  shipping-service:
+    build:
+      context: ./mock-backend-services/shipping-service
+    ports:
+      - "8083:8083"
+    environment:
+      SHIPPING_FAIL_RATE: "0.0"
+
+  notification-service:
+    build:
+      context: ./mock-backend-services/notification-service
+    ports:
+      - "8084:8084"
+
+  # ── Orchestrator ──────────────────────────────────────────────────────────
+
+  orchestrator-service:
+    build:
+      context: ./orchestrator-service
+    ports:
+      - "8080:8080"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: orchestrator
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      INVENTORY_SERVICE_URL: http://inventory-service:8081
+      PAYMENT_SERVICE_URL: http://payment-service:8082
+      SHIPPING_SERVICE_URL: http://shipping-service:8083
+      NOTIFICATION_SERVICE_URL: http://notification-service:8084
+      ZIPKIN_URL: http://zipkin:9411
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      inventory-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      shipping-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+
+  # ── Frontend ──────────────────────────────────────────────────────────────
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - orchestrator-service
+
+volumes:
+  postgres_data:
