@@ -3,7 +3,7 @@ import OrderForm from './components/OrderForm';
 import OrderStatus from './components/OrderStatus';
 
 function App() {
-  const [submittedOrderId, setSubmittedOrderId] = useState(null);
+  const [submittedOrder, setSubmittedOrder] = useState(null);
 
   return (
     <div style={{ maxWidth: 720, margin: '40px auto', fontFamily: 'sans-serif', padding: '0 16px' }}>
@@ -11,13 +11,13 @@ function App() {
 
       <section>
         <h2>Place Order</h2>
-        <OrderForm onOrderPlaced={(orderId) => setSubmittedOrderId(orderId)} />
+        <OrderForm onOrderPlaced={(order) => setSubmittedOrder(order)} />
       </section>
 
-      {submittedOrderId && (
+      {submittedOrder && (
         <section style={{ marginTop: 32 }}>
           <h2>Order Status</h2>
-          <OrderStatus orderId={submittedOrderId} />
+          <OrderStatus order={submittedOrder} />
         </section>
       )}
     </div>

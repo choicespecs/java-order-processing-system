@@ -15,7 +15,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  * from environment variables at startup — refer to {@code application.yml} for defaults.
  */
 @SpringBootApplication
-@EnableFeignClients
+@EnableFeignClients(defaultConfiguration = FeignTracingConfig.class)
 public class OrchestratorApplication {
 
     /**

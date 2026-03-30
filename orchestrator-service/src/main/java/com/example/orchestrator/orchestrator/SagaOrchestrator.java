@@ -2,6 +2,9 @@ package com.example.orchestrator.orchestrator;
 
 import com.example.orchestrator.compensations.CompensationStep;
 import com.example.orchestrator.model.OrderStatus;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -33,7 +36,10 @@ import java.util.ListIterator;
  */
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class SagaOrchestrator {
+
+    private final ObservationRegistry observationRegistry;
 
     /**
      * Execute all {@code steps} in order against the shared {@code context}.
@@ -58,16 +64,28 @@ public class SagaOrchestrator {
 
         for (OrchestrationStep step : steps) {
             log.info("[{}] Starting step: {}", context.getOrderId(), step.getName());
+
+            // Each step gets its own child span in Zipkin. openScope() makes this observation
+            // the "current" one on the thread so that Feign calls made inside the step
+            // inherit it as their parent span.
+            Observation obs = Observation.createNotStarted(step.getName(), observationRegistry)
+                    .lowCardinalityKeyValue("order.id", context.getOrderId())
+                    .start();
             try {
-                step.execute(context);
+                try (Observation.Scope ignored = obs.openScope()) {
+                    step.execute(context);
+                }
 
                 // Record the step as completed only after execute() returns without throwing.
                 completed.add(step);
                 context.getCompletedStepNames().add(step.getName());
+                obs.stop();
 
                 log.info("[{}] Completed step: {}", context.getOrderId(), step.getName());
             } catch (Exception e) {
                 log.error("[{}] Step '{}' failed: {}", context.getOrderId(), step.getName(), e.getMessage());
+                obs.error(e);
+                obs.stop();
 
                 // Mark the saga as rolling back before running compensations so that
                 // any observer (e.g. a status poll) sees COMPENSATING rather than a stale status.
@@ -119,7 +137,7 @@ public class SagaOrchestrator {
             try {
                 compensation.compensate(context);
             } catch (Exception e) {
-                // Best-effort: log the failure but continue compensating remaining steps.
+                // Best-effortc: log the failure but ontinue compensating remaining steps.
                 // These failures typically require manual investigation (e.g. refund stuck in gateway).
                 log.error("[{}] Compensation '{}' failed: {}",
                         context.getOrderId(), compensation.getName(), e.getMessage(), e);

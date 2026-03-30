@@ -3,6 +3,13 @@ spring:
     name: notification-service
 server:
   port: 8084
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_URL:http://localhost:9411}/api/v2/spans
 logging:
   level:
     com.example.notification: INFO

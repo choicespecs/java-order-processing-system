@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import axios from 'axios';
+import React from 'react';
 
 const STATUS_COLORS = {
   PENDING: '#888',
@@ -15,38 +14,7 @@ const STATUS_COLORS = {
   COMPENSATED: '#6c757d',
 };
 
-const TERMINAL_STATUSES = new Set(['COMPLETED', 'FAILED', 'COMPENSATED']);
-
-function OrderStatus({ orderId }) {
-  const [order, setOrder] = useState(null);
-  const [error, setError] = useState(null);
-
-  const fetchStatus = useCallback(async () => {
-    try {
-      const response = await axios.get(`/api/orders/${orderId}`);
-      setOrder(response.data);
-      setError(null);
-    } catch (err) {
-      setError('Failed to fetch order status.');
-    }
-  }, [orderId]);
-
-  useEffect(() => {
-    fetchStatus();
-    // Poll every 2 seconds until terminal status
-    const interval = setInterval(() => {
-      if (order && TERMINAL_STATUSES.has(order.status)) {
-        clearInterval(interval);
-        return;
-      }
-      fetchStatus();
-    }, 2000);
-    return () => clearInterval(interval);
-  }, [fetchStatus, order]);
-
-  if (error) return <p style={{ color: 'red' }}>{error}</p>;
-  if (!order) return <p>Loading…</p>;
-
+function OrderStatus({ order }) {
   const color = STATUS_COLORS[order.status] ?? '#333';
 
   return (
@@ -61,9 +29,6 @@ function OrderStatus({ orderId }) {
       )}
       {order.createdAt && (
         <p><strong>Created:</strong> {new Date(order.createdAt).toLocaleString()}</p>
-      )}
-      {!TERMINAL_STATUSES.has(order.status) && (
-        <p style={{ color: '#888', fontSize: 13 }}>Refreshing automatically…</p>
       )}
     </div>
   );

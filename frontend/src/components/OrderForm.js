@@ -37,7 +37,7 @@ function OrderForm({ onOrderPlaced }) {
 
     try {
       const response = await axios.post('/api/orders', payload);
-      onOrderPlaced(response.data.orderId);
+      onOrderPlaced(response.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to place order. Please try again.');
     } finally {
